@@ -1,4 +1,5 @@
 import {buildCourtSnapshot} from './court-board-core.js';
+import {courtName,sportName} from './court-config.js';
 export function initCourtBoard({db,state,load,notify,escapeHTML,playerName,rankedApp,getEvent=()=>null,dialogs}){
  const $=id=>document.getElementById(id),drafts=new Map();
  let fixtures=[],brackets=[],fetching=false,selected='';
@@ -48,7 +49,7 @@ export function initCourtBoard({db,state,load,notify,escapeHTML,playerName,ranke
   if(!match||match.status!=='playing'||match.mode==='ranked_4')return notify('This lineup cannot be edited');
   const slots=state.matchplayers.filter(p=>p.match_id===id).sort((a,b)=>a.team-b.team);
   const options=slots.map(p=>({label:'Team '+p.team+' · '+playerName(p.player_id),value:p.player_id}));
-  const current=await dialogs.form('Edit Court '+match.court_number+' lineup',[{key:'old',label:'Select incorrect player',options,required:true}],'Choose the player to replace, then select an available checked-in player.');
+  const current=await dialogs.form('Edit '+courtName(state.sessions.find(s=>s.id===match.session_id),match.court_number)+' lineup',[{key:'old',label:'Select incorrect player',options,required:true}],'Choose the player to replace, then select an available checked-in player.');
   if(!current)return;
   const occupied=new Set(state.matches.filter(m=>m.session_id===match.session_id&&m.status==='playing').flatMap(m=>state.matchplayers.filter(p=>p.match_id===m.id).map(p=>p.player_id)));
   const candidates=state.attendance.filter(a=>a.session_id===match.session_id&&a.checked_in&&!a.paused&&!occupied.has(a.player_id)).map(a=>state.players.find(p=>p.id===a.player_id)).filter(p=>p&&p.active);
@@ -57,7 +58,7 @@ export function initCourtBoard({db,state,load,notify,escapeHTML,playerName,ranke
   if(!replacement)return;
   const data=await dialogs.form('Confirm lineup correction',[{key:'reason',label:'Correction reason',required:true,placeholder:'Wrong name selected'}],'Players already staged in Next Court can be selected. Their provisional lineup will be removed to prevent double-booking.');
   if(!data)return;
-  if(!await dialogs.confirm('Replace '+playerName(current.old)+' with '+playerName(replacement)+' on Court '+match.court_number+'?','Save lineup correction'))return;
+  if(!await dialogs.confirm('Replace '+playerName(current.old)+' with '+playerName(replacement)+' on '+courtName(state.sessions.find(s=>s.id===match.session_id),match.court_number)+'?','Save lineup correction'))return;
   const {data:result,error}=await db.rpc('cf_replace_playing_player',{p_match_id:id,p_old_player_id:current.old,p_new_player_id:replacement,p_reason:data.reason});
   if(error)return notify(error.message);
   await load();await refresh();
@@ -65,7 +66,7 @@ export function initCourtBoard({db,state,load,notify,escapeHTML,playerName,ranke
  }
  async function start(court){
   const snap=getSnapshot();if(!snap||!snap.nextFixture||!state.admin)return notify('No scheduled Ranked match is waiting');
-  try{const {error}=await db.rpc('cf_ranked_start_fixture',{p_fixture_id:snap.nextFixture.id,p_court_number:court});if(error)throw error;await load();await refresh();notify('Match assigned to Court '+court)}catch(e){notify(e.message||String(e))}
+  try{const {error}=await db.rpc('cf_ranked_start_fixture',{p_fixture_id:snap.nextFixture.id,p_court_number:court});if(error)throw error;await load();await refresh();notify('Match assigned to '+courtName(latest(),court))}catch(e){notify(e.message||String(e))}
  }
  async function finish(id){
   if(!state.admin)return notify('Admin access required');
