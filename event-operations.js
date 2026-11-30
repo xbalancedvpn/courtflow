@@ -1,3 +1,4 @@
+import {courtNames,validateCourtNames,sportName} from './court-config.js';
 export function initEventOperations({db,state,load,notify,dialogs,getEvent,playerName,escapeHTML}){
 const root=document.createElement('section');root.id='eventOperations';root.className='card';root.innerHTML='<h2>Event Settings</h2><div id="eoSummary"></div><div class="stack"><button id="eoStart">Start Session</button><button id="eoEnd" class="secondary">End Session</button></div><div class="stack"><button id="eoEdit">Edit event</button><button class="secondary" id="eoArchive">Archive event</button><button class="secondary" id="eoReopen">Reopen / restore</button><button class="secondary" id="eoDelete">Delete empty event</button></div>';
 document.getElementById('adminPanel').append(root);
@@ -38,7 +39,30 @@ end.onclick=async()=>{
  }catch(error){notify(error?.message||'Unable to check playing matches')}
 };
 async function act(action,values={}){const s=current();if(!s)return;const {error}=await db.rpc('cf_event_manage',{p_session_id:s.id,p_action:action,p_title:values.title||null,p_session_date:values.date||null,p_courts:values.courts?Number(values.courts):null,p_confirm_title:values.confirm||null});if(error){notify(error.message);return}if(action==='edit'){const {error:e}=await db.from('cf_sessions').update({location:values.location||'',fee:Number(values.fee||0)}).eq('id',s.id);if(e){notify(e.message);return}}await load();notify('Event '+action+' completed')}
-edit.onclick=async()=>{const s=current();if(!s)return;const v=await dialogs.form('Edit event',[{key:'title',label:'Event title',value:s.title,required:true},{key:'location',label:'Location',value:s.location||''},{key:'fee',label:'Event fee (PHP)',type:'number',value:String(s.fee||0)},{key:'courts',label:'Number of courts',type:'number',value:String(s.courts),required:true}]);if(!v)return;const date=await dialogs.date(s.session_date);if(!date)return;await act('edit',{...v,date})};
+edit.onclick=async()=>{
+ const s=current();if(!s)return;
+ const v=await dialogs.form('Edit event',[
+  {key:'title',label:'Event title',value:s.title,required:true},
+  {key:'sport',label:'Sport',value:s.sport||'pickleball',options:[{label:'Pickleball',value:'pickleball'},{label:'Badminton',value:'badminton'}]},
+  {key:'location',label:'Location',value:s.location||''},
+  {key:'fee',label:'Event fee (PHP)',type:'number',value:String(s.fee||0)},
+  {key:'courts',label:'Number of courts used',type:'number',value:String(s.courts),required:true},
+  {key:'courtLabels',label:'Court names (comma-separated in slot order)',value:courtNames(s).join(', '),required:true}
+ ],'For a 6-court venue using three courts, enter: Court 2, Court 4, Court 6');
+ if(!v)return;
+ const date=await dialogs.date(s.session_date);if(!date)return;
+ const courts=Number(v.courts),fee=Number(v.fee||0);let labels;
+ try{labels=validateCourtNames(v.courtLabels,courts)}catch(e){notify(e.message);return}
+ if(v.title.trim().length<3||v.title.trim().length>120||!Number.isInteger(courts)||courts<1||courts>10||!Number.isFinite(fee)||fee<0||fee>1000000)return notify('Enter a valid name, courts and fee');
+ if(!['pickleball','badminton'].includes(v.sport))return notify('Choose a valid sport');
+ if(state.matches.some(m=>m.session_id===s.id&&Number(m.court_number)>courts))return notify('Cannot reduce courts below a court with match history');
+ try{
+  const {data,error}=await db.from('cf_sessions').update({title:v.title.trim(),sport:v.sport,location:v.location||'',fee,session_date:date,courts,court_labels:labels}).eq('id',s.id).select('id').single();
+  if(error)throw error;
+  if(!data?.id)throw Error('Event update was not saved');
+  await load();notify('Event settings and court names updated');
+ }catch(e){notify((/column.*(sport|court_labels)|schema cache/i.test(e.message||'')?'Apply the CourtFlow multi-sport database migration first. ':'')+(e.message||String(e)))}
+};
 let archiving=false;
 archive.onclick=async()=>{
  const s=current();if(!s||archiving||s.status!=='closed'||s.is_archived)return;
@@ -60,6 +84,6 @@ archive.onclick=async()=>{
 };
 reopen.onclick=async()=>{const s=current();if(s&&await dialogs.confirm('Reopen and restore this event?','Reopen event'))await act('reopen')};
 del.onclick=async()=>{const s=current();if(!s)return;const v=await dialogs.form('Delete Event',[{key:'confirm',label:'Type DELETE to confirm',placeholder:'DELETE',required:true}],'This permanently deletes only events without match or Ranked history. Otherwise, use Archive.',{submitLabel:'Delete Event',danger:true,requirePhrase:{key:'confirm',value:'DELETE'}});if(!v)return;if(!await dialogs.confirm('Permanently delete this empty event? This cannot be undone.','Final confirmation',{actionLabel:'Delete Event',danger:true}))return;await act('delete',{confirm:s.title})};
-function render(){const s=current();root.querySelector('#eoSummary').textContent=s?s.title+' · '+(s.is_archived?'archived':s.status)+' · '+s.session_date+' · '+s.courts+' courts':'';start.disabled=!s||s.status!=='upcoming';end.disabled=!s||s.status!=='active';reopen.disabled=!s||s.status==='active';archive.textContent=s?.is_archived?'Archived':'Archive Session';archive.hidden=!s||s.status!=='closed'||!!s.is_archived;archive.disabled=!s||s.status!=='closed'||!!s.is_archived||archiving;edit.disabled=!s;del.disabled=!s}
+function render(){const s=current();root.querySelector('#eoSummary').textContent=s?s.title+' · '+sportName(s.sport)+' · '+(s.is_archived?'archived':s.status)+' · '+s.session_date+' · '+s.courts+' courts':'';start.disabled=!s||s.status!=='upcoming';end.disabled=!s||s.status!=='active';reopen.disabled=!s||s.status==='active';archive.textContent=s?.is_archived?'Archived':'Archive Session';archive.hidden=!s||s.status!=='closed'||!!s.is_archived;archive.disabled=!s||s.status!=='closed'||!!s.is_archived||archiving;edit.disabled=!s;del.disabled=!s}
 return {render};
 }
