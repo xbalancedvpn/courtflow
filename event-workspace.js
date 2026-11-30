@@ -1,3 +1,4 @@
+import {sportName,courtNames,courtName} from './court-config.js';
 export function initEventWorkspace({state,escapeHTML,onEventChange=()=>{}}){
 const $=id=>document.getElementById(id),admin=$('adminPanel'),home=$('home');
 let selected='',tab='overview',publicTab='courts',createMode=false,menuOpen=false,justCreated=null;
@@ -39,7 +40,7 @@ chooser.append(success);
 const details=e=>{
 const date=e.session_date?new Date(e.session_date+'T12:00:00').toLocaleDateString('en-PH',{weekday:'long',month:'long',day:'numeric',year:'numeric'}):'To be announced';
 const modes={auto_balance:'Auto Balance',win_loss:'Win/Loss',challenge_court:'Challenge Court',winners_split:"Winner's Split",ranked_4:'Ranked · 4 Games'};
-return ['🏓 PICKLEBALL OPEN PLAY','',e.title,'📅 Date: '+date,'📍 Venue: '+(e.location||'To be announced'),'🏟 Courts: '+e.courts,'🎯 Format: '+(modes[e.mode]||e.mode),'💰 Fee: '+(Number(e.fee)?'₱'+Number(e.fee).toLocaleString('en-PH'):'Free'),'','See you on the court!'].join('\n');
+return [e.sport==='badminton'?'🏸 BADMINTON OPEN PLAY':'🏓 PICKLEBALL OPEN PLAY','',e.title,'📅 Date: '+date,'📍 Venue: '+(e.location||'To be announced'),'🏟 Courts: '+courtNames(e).join(', '),'🎯 Format: '+(modes[e.mode]||e.mode),'💰 Fee: '+(Number(e.fee)?'₱'+Number(e.fee).toLocaleString('en-PH'):'Free'),'','See you on the court!'].join('\n');
 };
 $('ewCreatedManage').onclick=()=>{if(justCreated)choose(justCreated.id,true)};
 $('ewCreatedCopy').onclick=async()=>{
@@ -49,7 +50,7 @@ $('ewCreatedCopy').onclick=async()=>{
  catch(e){const box=document.createElement('textarea');box.value=value;box.style.cssText='width:100%;min-height:210px;margin-top:12px';success.append(box);box.focus();box.select();$('ewCopyResult').textContent='Copy the selected details below for your group chat.'}
 };
 $('ewCreatedBack').onclick=()=>{justCreated=null;selected='';createMode=false;render()};
-function eventCreated(event){justCreated=event;selected='';createMode=false;render();window.scrollTo({top:0,behavior:'smooth'})}
+function eventCreated(event){justCreated=event;selected='';createMode=false;$('ewCreatedTitle').textContent=event.title;render();window.scrollTo({top:0,behavior:'smooth'})}
 const correction=findCard('cfCorrectMatch');move(correction,'results');
 // Later-created extensions are moved into their logical group during refresh.
 function arrangeExtensions(){const importer=$('gcImportPanel');if(importer&&importer.parentElement!==panes.players)panes.players.append(importer)}
@@ -110,7 +111,7 @@ body.ew-public-selected #ewPublicNav{display:block}
 @media(max-width:780px){#ewAdminHeader{position:static;margin-top:7px;padding:13px}#ewPublicNav .ew-nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}#ewPublicNav button{padding:9px 3px;font-size:12px}.ew-drawer{width:min(360px,100vw);padding:19px 14px}}
 `;document.head.append(styles);
 function choose(id,isAdmin){if(!state.sessions.some(x=>x.id===id))return;closeMenu();justCreated=null;selected=id;tab='overview';publicTab='courts';createMode=false;render();onEventChange();if(!isAdmin)location.hash='#/sessions'}
-function list(includeArchived=false){const available=state.sessions.filter(s=>includeArchived||(!s.is_archived&&s.status!=='closed'));return available.map(s=>'<button class="ew-event-card" data-id="'+s.id+'"><strong>'+escapeHTML(s.title)+'</strong><span class="hint small">'+escapeHTML(s.session_date)+' · '+s.courts+' courts · '+escapeHTML(s.status)+'</span></button>').join('')||'<p class="hint">No events yet.</p>'}
+function list(includeArchived=false){const available=state.sessions.filter(s=>includeArchived||(!s.is_archived&&s.status!=='closed'));return available.map(s=>'<button class="ew-event-card" data-id="'+s.id+'"><strong>'+escapeHTML(s.title)+'</strong><span class="hint small">'+escapeHTML(s.session_date)+' · '+escapeHTML(sportName(s.sport))+' · '+s.courts+' courts · '+escapeHTML(s.status)+'</span></button>').join('')||'<p class="hint">No events yet.</p>'}
 function navigatePublic(next){publicTab=next;const hash={courts:'sessions',players:'players',results:'history',rankings:'rankings'}[next]||'sessions';location.hash='#/'+hash;render()}
 function render(){
  arrangeExtensions();
@@ -135,7 +136,7 @@ function render(){
  $('sessionsList').hidden=!!s;
  if(s&&!adminMode&&s.status!=='active'){home.hidden=false;for(const id of ['sessions','players','rankings','history'])$(id).hidden=true;pubHead.hidden=true}else{pubHead.hidden=false;if(showing)home.hidden=true;else if(!adminMode)home.hidden=false;}
  for(const id of ['aSession','stage5session','rSession','tcSession','courtBoardSession','courtBoardPublicSession']){const input=$(id);if(s&&input&&[...input.options].some(o=>o.value===s.id)&&input.value!==s.id){input.value=s.id;if(id==='rSession')input.dispatchEvent(new Event('change'))}}
- if(s){const ms=state.matches.filter(m=>m.session_id===s.id&&m.status==='completed').sort((a,b)=>new Date(b.ended_at)-new Date(a.ended_at));historyBox.innerHTML=ms.map(m=>'<div class="rank-row"><span>Court '+m.court_number+' · '+new Date(m.ended_at).toLocaleString()+'</span><strong>'+m.score_a+' – '+m.score_b+'</strong></div>').join('')||'<p class="hint small">No finished games yet.</p>'}
+ if(s){const ms=state.matches.filter(m=>m.session_id===s.id&&m.status==='completed').sort((a,b)=>new Date(b.ended_at)-new Date(a.ended_at));historyBox.innerHTML=ms.map(m=>'<div class="rank-row"><span>'+escapeHTML(courtName(s,m.court_number))+' · '+new Date(m.ended_at).toLocaleString()+'</span><strong>'+m.score_a+' – '+m.score_b+'</strong></div>').join('')||'<p class="hint small">No finished games yet.</p>'}
 }
 $('ewChange').onclick=()=>{closeMenu();justCreated=null;selected='';createMode=false;render();onEventChange()};
 $('ewPublicBack').onclick=()=>{selected='';location.hash='#/home';render();onEventChange()};
