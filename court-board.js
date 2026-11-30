@@ -22,7 +22,7 @@ export function initCourtBoard({db,state,load,notify,escapeHTML,playerName,ranke
    control.value=list.some(s=>s.id===retain)?retain:selected;
   }
   choosePublic.parentElement.hidden=!!getEvent();chooseAdmin.parentElement.hidden=true;
-  const ev=latest();if(ev){const count=state.attendance.filter(a=>a.session_id===ev.id).length,checked=state.attendance.filter(a=>a.session_id===ev.id&&a.checked_in&&!a.paused).length;const fee=Number(ev.fee||0);$('courtEventDetails').innerHTML='<div class="court-meta"><div><small>Name</small><strong>'+escapeHTML(ev.title)+'</strong></div><div><small>Location</small><strong>'+escapeHTML(ev.location||'Not set')+'</strong></div><div><small>Courts</small><strong>'+ev.courts+'</strong></div><div><small>Players</small><strong>'+checked+' / '+count+'</strong></div><div><small>Fee</small><strong>'+(fee?'₱'+fee.toLocaleString('en-PH'):'Free')+'</strong></div></div>'}
+  const ev=latest();if(ev){const count=state.attendance.filter(a=>a.session_id===ev.id).length,checked=state.attendance.filter(a=>a.session_id===ev.id&&a.checked_in&&!a.paused).length;const fee=Number(ev.fee||0);$('courtEventDetails').innerHTML='<div class="court-meta"><div><small>Name</small><strong>'+escapeHTML(ev.title)+'</strong></div><div><small>Location</small><strong>'+escapeHTML(ev.location||'Not set')+'</strong></div><div><small>Courts</small><strong>'+ev.courts+'</strong></div><div><small>Players</small><strong>'+checked+' / '+count+'</strong></div><div><small>Sport</small><strong>'+escapeHTML(sportName(ev.sport))+'</strong></div><div><small>Fee</small><strong>'+(fee?'₱'+fee.toLocaleString('en-PH'):'Free')+'</strong></div></div>'}
   const snap=getSnapshot();
   const summary=snap?'<div class="court-summary"><span class="pill">'+escapeHTML(snap.stageLabel)+'</span><span class="pill">'+snap.playing+' playing</span><span class="pill">'+snap.available+' available</span><span class="pill">'+snap.pending.length+' waiting</span></div>':'<p class="hint small">Choose a session.</p>';
   $('courtBoardSummary').innerHTML=summary;$('courtBoardPublicSummary').innerHTML=summary;
@@ -35,7 +35,7 @@ export function initCourtBoard({db,state,load,notify,escapeHTML,playerName,ranke
     const edit=admin&&c.live&&c.live.mode!=='ranked_4'?'<button class="secondary" data-edit-lineup="'+c.live.id+'" aria-label="Edit playing lineup">✎ Edit Lineup</button>':'';
     const score=admin&&c.live?'<div class="court-actions"><input type="number" min="0" max="99" placeholder="Team A" data-score="'+c.live.id+'" data-side="a" value="'+escapeHTML(drafts.get(key(c.live.id,'a'))??'')+'"><input type="number" min="0" max="99" placeholder="Team B" data-score="'+c.live.id+'" data-side="b" value="'+escapeHTML(drafts.get(key(c.live.id,'b'))??'')+'"></div><button data-finish="'+c.live.id+'">Confirm final score</button>':'';
     const start=admin&&c.canStart?'<button class="secondary" data-start="'+c.number+'">Start next scheduled match</button>':'';
-    return '<div class="court-tile '+c.status+'"><div class="court-heading"><strong>Court '+c.number+'</strong><span class="court-status '+c.status+'">'+status+'</span></div>'+detail+edit+score+start+'</div>';
+    return '<div class="court-tile '+c.status+'"><div class="court-heading"><strong>'+escapeHTML(courtName(ev,c.number))+'</strong><span class="court-status '+c.status+'">'+status+'</span></div>'+detail+edit+score+start+'</div>';
    }).join(''):'<p class="hint small">No courts to show.</p>';
   }
 
