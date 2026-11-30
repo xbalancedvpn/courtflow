@@ -1,3 +1,4 @@
+import {sportName,courtNames} from './court-config.js';
 // CourtFlow Midnight Arena: presentation-only public enhancements.
 export function initMidnightArena({state, getEvent}) {
   const home = document.getElementById('home');
@@ -94,8 +95,9 @@ export function initMidnightArena({state, getEvent}) {
     const attendance = state.attendance.filter(a => a.session_id === session.id && a.checked_in && !a.paused).length;
     const matches = state.matches.filter(m => m.session_id === session.id);
     put('arenaEventTitle', session.title || 'Open play');
+    const liveKicker=document.querySelector('.arena-live-kicker');if(liveKicker)liveKicker.setAttribute('aria-label',sportName(session.sport)+' live event');
     put('arenaEventDate', session.session_date || 'Date to be announced');
-    put('arenaEventVenue', session.location || 'Location to be announced');
+    put('arenaEventVenue', (session.location || 'Location to be announced')+' · '+sportName(session.sport)+' · '+courtNames(session).join(', '));
     put('arenaCountPlaying', matches.filter(m => m.status === 'playing').length);
     put('arenaCountPlayers', attendance);
     put('arenaCountCompleted', matches.filter(m => m.status === 'completed').length);
